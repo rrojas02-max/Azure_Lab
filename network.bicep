@@ -27,6 +27,12 @@ param tags object = {
   project: 'NetworkWatcherDemo' 
 }
 
+@description('NSG ID for subnet-app')
+param appNsgId string
+
+@description('NSG ID for subnet-web')
+param webNsgId string
+
 var vnetName = '${namePrefix}-vnet'
 
 resource vnet 'Microsoft.Network/virtualNetworks@2024-05-01' = {
@@ -44,12 +50,18 @@ resource vnet 'Microsoft.Network/virtualNetworks@2024-05-01' = {
         name: subnet1Name
         properties: {
           addressPrefix: subnet1Prefix
+          networkSecurityGroup: {
+            id: appNsgId
+          }
         }
       }
       {
         name: subnet2Name
         properties: {
           addressPrefix: subnet2Prefix
+          networkSecurityGroup: {
+            id: webNsgId
+          }
         }
       }
     ]
