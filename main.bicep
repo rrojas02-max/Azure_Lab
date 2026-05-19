@@ -12,6 +12,9 @@ param tags object = {
   project: 'NetworkWatcherDemo'
 }
 
+@secure()
+param adminPassword string
+
 module nsg './nsg.bicep' = {
   name: 'nsgDeploy'
   params: {
@@ -32,9 +35,6 @@ module network './network.bicep' = {
   }
 }
 
-@secure()
-param adminPassword string
-
 module vm './vm.bicep' = {
   name: 'vmDeploy'
   params: {
@@ -47,5 +47,6 @@ module vm './vm.bicep' = {
     adminPassword: adminPassword
     osType: 'Windows' // or 'Linux'
     vmSize: 'Standard_B2s'
+    vmNsgId: nsg.outputs.vmNsgId
   }
 }

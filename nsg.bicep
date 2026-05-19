@@ -9,6 +9,7 @@ param namePrefix string = 'NetworkWatcherDemo'
 @description('NSG name suffixes (change if you want different naming).')
 param appNsgSuffix string = 'nsg-app'
 param webNsgSuffix string = 'nsg-web'
+param VMNsgSuffix string = 'nsg-vm'
 
 @description('Tags to apply to NSGs.')
 param tags object = {
@@ -18,6 +19,7 @@ param tags object = {
 
 @description('Set to true to add example inbound rules (RDP/SSH). Keep false for safest default.')
 param addExampleInboundRules bool = false
+param addVmSpecificRules bool = true
 
 @description('Optional source IP/CIDR allowed for management access when addExampleInboundRules=true. Example: "203.0.113.10/32"')
 param adminSourceCidr string = '0.0.0.0/0'
@@ -25,6 +27,7 @@ param adminSourceCidr string = '0.0.0.0/0'
 // Build NSG names
 var appNsgName = '${namePrefix}-${appNsgSuffix}'
 var webNsgName = '${namePrefix}-${webNsgSuffix}'
+var vmNsgName = '${namePrefix}-${VMNsgSuffix}'
 
 // ----------------------
 // NSG for subnet-app
@@ -107,10 +110,52 @@ resource nsgWeb 'Microsoft.Network/networkSecurityGroups@2024-05-01' = {
     ] : []
   }
 }
-
+// -----------------------
+// NSG for Subnet-VM
+//-----------------------
+resource nsgVM 'Microsoft.Network/networkSecurityGroups@2024-05-01' = {
+  name: vmNsgName
+  location: location
+  tags: tags
+  properties: {
+    securityRules: addVmSpecificRules ? [
+      // Block HTTPS connection
+      {
+        name: 'Deny-HTTPS-Outbound'
+        properties: {
+          priority: 100
+          direction: 'outbound'
+          access: 'Deny'
+          protocol: 'Tcp'
+          sourcePortRange: '*'
+          destinationPortRange: '443'
+          sourceAddressPrefix: '*'
+          destinationAddressPrefix: '*'
+        }
+      }
+      // Example: allow SSH (Linux) from adminSourceCidr
+      {
+        name: 'Allow-SSH-From-Admin'
+        properties: {
+          priority: 110
+          direction: 'Inbound'
+          access: 'Allow'
+          protocol: 'Tcp'
+          sourcePortRange: '*'
+          destinationPortRange: '22'
+          sourceAddressPrefix: adminSourceCidr
+          destinationAddressPrefix: '*'
+        }
+      }
+    ] : []
+  }
+}
 // Outputs (used later to associate NSGs to subnets or NICs)
 output appNsgName string = nsgApp.name
 output appNsgId string = nsgApp.id
 
 output webNsgName string = nsgWeb.name
 output webNsgId string = nsgWeb.id
+
+output vmNsgName string = nsgVM.name
+output vmNsgId string = nsgVM.id

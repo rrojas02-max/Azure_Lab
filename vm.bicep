@@ -32,10 +32,15 @@ param vmSize string = 'Standard_B2s'
 @description('Tags to apply.')
 param tags object = {}
 
+@description('NSG ID to associate with VM3 (in subnet-web).')
+param vmNsgId string
+
 var vm1Name = '${namePrefix}-vm1'
 var vm2Name = '${namePrefix}-vm2'
+var vm3Name = '${namePrefix}-vm3'
 var nic1Name = '${namePrefix}-nic1'
 var nic2Name = '${namePrefix}-nic2'
+var nic3Name = '${namePrefix}-nic3'
 
 // NIC for VM1 (in subnet1)
 resource nic1 'Microsoft.Network/networkInterfaces@2024-05-01' = {
@@ -63,6 +68,28 @@ resource nic2 'Microsoft.Network/networkInterfaces@2024-05-01' = {
   location: location
   tags: tags
   properties: {
+    ipConfigurations: [
+      {
+        name: 'ipconfig1'
+        properties: {
+          privateIPAllocationMethod: 'Dynamic'
+          subnet: {
+            id: subnet2Id
+          }
+        }
+      }
+    ]
+  }
+}
+// NIC for VM3 (in subnet2)
+resource nic3 'Microsoft.Network/networkInterfaces@2024-05-01' = {
+  name: nic3Name
+  location: location
+  tags: tags
+  properties: {
+    networkSecurityGroup: {
+      id: vmNsgId
+    }
     ipConfigurations: [
       {
         name: 'ipconfig1'
@@ -163,8 +190,45 @@ resource vm2 'Microsoft.Compute/virtualMachines@2024-03-01' = {
     }
   }
 }
+// VM3
+resource vm3 'Microsoft.Compute/virtualMachines@2024-03-01' = {
+  name: vm3Name
+  location: location
+  tags: tags
+  properties: {
+    hardwareProfile: {
+      vmSize: vmSize
+    }
+    osProfile: {
+      computerName: take (vm3Name, 15)
+      adminUsername: adminUsername
+      adminPassword: adminPassword
+      linuxConfiguration: osType == 'Linux' ? {
+        disablePasswordAuthentication: false
+      } : null
+    }
+    storageProfile: {
+      imageReference: imageReference
+      osDisk: {
+        createOption: 'FromImage'
+        managedDisk: {
+          storageAccountType: 'Standard_LRS'
+        }
+      }
+    }
+    networkProfile: {
+      networkInterfaces: [
+        {
+          id: nic3.id
+        }
+      ]
 
+      }
+    }
+  }
 output vm1Name string = vm1.name
 output vm2Name string = vm2.name
+output vm3Name string = vm3.name
 output nic1Id string = nic1.id
 output nic2Id string = nic2.id
+output nic3Id string = nic3.id
